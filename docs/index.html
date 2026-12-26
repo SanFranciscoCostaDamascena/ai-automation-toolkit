@@ -6,26 +6,82 @@
 <title>GLOBAL AI AUTOMATION for general-purpose use</title>
 <style>
   body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
-  main{max-width:860px;margin:0 auto;padding:32px 20px 64px}
+  main{max-width:920px;margin:0 auto;padding:32px 20px 64px}
   h1{font-size:2rem;margin-bottom:4px} .sub{color:#94a3b8}
   .card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:20px;margin:18px 0}
   label{display:block;margin:10px 0 4px;color:#cbd5e1}
-  input{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0}
-  button{margin-top:12px;padding:10px 18px;border:0;border-radius:8px;background:#38bdf8;color:#082f49;font-weight:700;cursor:pointer}
+  input,select{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0}
+  button{margin:12px 8px 0 0;padding:10px 18px;border:0;border-radius:8px;background:#38bdf8;color:#082f49;font-weight:700;cursor:pointer}
+  button.secondary{background:#334155;color:#e2e8f0}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #facc15;outline-offset:2px}
   pre{white-space:pre-wrap;background:#0b1220;padding:14px;border-radius:8px;min-height:1.2em}
   .rule{border-left:4px solid #38bdf8;padding-left:12px;color:#bae6fd}
+  .levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  .level{border-radius:12px;padding:14px;background:#0b1220}
+  .green{border-top:6px solid #22c55e}.yellow{border-top:6px solid #eab308}.red{border-top:6px solid #ef4444}
 </style>
 </head>
 <body>
 <main>
   <h1>🌍 GLOBAL AI AUTOMATION for general-purpose use</h1>
   <p class="sub">One button to start. Automation for everything legitimate, with humans in control.</p>
-  <p class="rule"><strong>Human always in control.</strong> These helpers only plan, draft and check.
-  They never spend money, send messages, delete files or run commands on their own.
-  This demo runs entirely in your browser — nothing you type leaves this page.</p>
+  <p class="rule"><strong>Human always in control — autonomous by exception.</strong> Configure the boundaries once.
+  Safe work runs alone, small problems are repaired or rolled back, and red exceptions
+  safe-stop and call the responsible human. Nobody must watch constantly.
+  This demo is simulated and runs entirely in your browser — nothing you type leaves this page.</p>
+
+  <section class="card" aria-labelledby="start-title">
+    <h2 id="start-title">1. One-button start</h2>
+    <label for="purpose">What do you want to automate?</label>
+    <input id="purpose" value="home routines">
+    <label for="place">Home, work, business or study?</label>
+    <select id="place"><option>home</option><option>work</option><option>business</option><option>study</option></select>
+    <label for="language">Language</label>
+    <select id="language">
+      <option value="en">English</option><option value="pt">Português</option>
+      <option value="es">Español</option><option value="fr">Français</option>
+      <option value="de">Deutsch</option><option value="ar">العربية</option>
+      <option value="zh">中文</option><option value="hi">हिन्दी</option>
+      <option value="ja">日本語</option>
+    </select>
+    <label for="country">Country</label><input id="country" value="Brazil">
+    <label for="limits">Limits</label><input id="limits" value="No spending, sending or deleting without approval">
+    <label for="schedule">When should routines run?</label><input id="schedule" value="Every morning">
+    <button id="startBtn" type="button">Start simulation</button>
+    <pre id="startOut" aria-live="polite"></pre>
+  </section>
+
+  <section class="card" aria-labelledby="levels-title">
+    <h2 id="levels-title">2. Green, yellow, red</h2>
+    <div class="levels">
+      <div class="level green"><strong>Green</strong><p>Known, safe, reversible and inside limits: run alone.</p></div>
+      <div class="level yellow"><strong>Yellow</strong><p>Small problem: verify, repair or roll back, then continue.</p></div>
+      <div class="level red"><strong>Red</strong><p>Risk, uncertainty or irreversible action: safe-stop and call the responsible human.</p></div>
+    </div>
+    <button class="secondary" data-level="green" type="button">Simulate green</button>
+    <button class="secondary" data-level="yellow" type="button">Simulate yellow</button>
+    <button class="secondary" data-level="red" type="button">Simulate red</button>
+    <pre id="levelOut" aria-live="polite"></pre>
+  </section>
+
+  <section class="card" aria-labelledby="sim-title">
+    <h2 id="sim-title">3. Store, robot and accessibility simulation</h2>
+    <p class="sub">Simulated only. No real robot moves, no customer is charged and no personal data is collected.</p>
+    <button class="secondary" data-sim="store" type="button">Store attendant</button>
+    <button class="secondary" data-sim="robot" type="button">Robot route</button>
+    <button class="secondary" data-sim="accessibility" type="button">Accessibility help</button>
+    <pre id="simOut" aria-live="polite"></pre>
+  </section>
+
+  <section class="card" aria-labelledby="phrase-title">
+    <h2 id="phrase-title">4. Essential phrases</h2>
+    <p class="sub">Small phrase packs, marked for native-speaker review before safety-critical use. Local sign language is never invented.</p>
+    <button id="phraseBtn" type="button">Show phrases for selected language</button>
+    <pre id="phraseOut" aria-live="polite"></pre>
+  </section>
 
   <section class="card">
-    <h2>1. Reminder in plain words</h2>
+    <h2>5. Reminder in plain words</h2>
     <label for="reminder">Try: “call mom in 2 hours” or “ligar para a Ana em 30 minutos”</label>
     <input id="reminder" value="call mom in 2 hours">
     <button id="reminderBtn" type="button">Plan reminder</button>
@@ -33,7 +89,7 @@
   </section>
 
   <section class="card">
-    <h2>2. Price watch (no buying)</h2>
+    <h2>6. Price watch (no buying)</h2>
     <label for="was">Previous price</label><input id="was" type="number" value="100">
     <label for="now">Current price</label><input id="now" type="number" value="79.9">
     <label for="target">Your target price</label><input id="target" type="number" value="85">
@@ -42,7 +98,7 @@
   </section>
 
   <section class="card">
-    <h2>3. Study plan with spaced review</h2>
+    <h2>7. Study plan with spaced review</h2>
     <label for="topics">Topics, separated by commas</label>
     <input id="topics" value="math, history, english">
     <label for="days">Days</label><input id="days" type="number" value="7" min="1" max="30">
@@ -55,31 +111,77 @@
 </main>
 <script>
 "use strict";
+const $=id=>document.getElementById(id);
+const PHRASES={
+ en:{dir:"ltr",hello:"Hello",help:"I need help",stop:"Stop safely",responsible:"I called the responsible person"},
+ pt:{dir:"ltr",hello:"Olá",help:"Preciso de ajuda",stop:"Parei com segurança",responsible:"Chamei a pessoa responsável"},
+ es:{dir:"ltr",hello:"Hola",help:"Necesito ayuda",stop:"Me detuve de forma segura",responsible:"Llamé a la persona responsable"},
+ fr:{dir:"ltr",hello:"Bonjour",help:"J’ai besoin d’aide",stop:"Je me suis arrêté en sécurité",responsible:"J’ai appelé la personne responsable"},
+ de:{dir:"ltr",hello:"Hallo",help:"Ich brauche Hilfe",stop:"Ich habe sicher angehalten",responsible:"Ich habe die verantwortliche Person gerufen"},
+ ar:{dir:"rtl",hello:"مرحبًا",help:"أحتاج إلى مساعدة",stop:"توقفت بأمان",responsible:"اتصلت بالشخص المسؤول"},
+ zh:{dir:"ltr",hello:"你好",help:"我需要帮助",stop:"我已安全停止",responsible:"我已联系负责人"},
+ hi:{dir:"ltr",hello:"नमस्ते",help:"मुझे मदद चाहिए",stop:"मैं सुरक्षित रूप से रुक गया हूँ",responsible:"मैंने जिम्मेदार व्यक्ति को बुलाया है"},
+ ja:{dir:"ltr",hello:"こんにちは",help:"助けが必要です",stop:"安全に停止しました",responsible:"責任者に連絡しました"}
+};
+$("startBtn").addEventListener("click",()=>{
+  $("startOut").textContent=
+`Simulation configured.
+Purpose: ${$("purpose").value}
+Place: ${$("place").value}
+Language/country: ${$("language").selectedOptions[0].textContent} / ${$("country").value}
+Limits: ${$("limits").value}
+Schedule: ${$("schedule").value}
+Mode: autonomous by exception.
+Dangerous switches: off by default.
+Human called only for red exceptions.`;
+});
+document.querySelectorAll("[data-level]").forEach(btn=>btn.addEventListener("click",()=>{
+  const messages={
+    green:"GREEN: safe routine completed alone. Audit recorded. Nobody had to watch.",
+    yellow:"YELLOW: small error found. The system verified, repaired or rolled back, then continued. Audit recorded.",
+    red:"RED: uncertainty or risk found. Safe stop completed and the responsible human was called. Nothing irreversible was attempted."
+  };
+  $("levelOut").textContent=messages[btn.dataset.level];
+}));
+document.querySelectorAll("[data-sim]").forEach(btn=>btn.addEventListener("click",()=>{
+  const messages={
+    store:"Store simulation: greet kindly, ask what the customer needs, show honest price/stock, guide by an accessible route, call human staff for payment or any doubt.",
+    robot:"Robot simulation: route planned, people and pets checked, certified motion layer required for real movement, safe stop on uncertainty, responsible human on call.",
+    accessibility:"Accessibility simulation: consent first; person chooses voice, text, captions, plain language or local sign-language support; refusal is respected without punishment."
+  };
+  $("simOut").textContent=messages[btn.dataset.sim];
+}));
+$("phraseBtn").addEventListener("click",()=>{
+  const pack=PHRASES[$("language").value];
+  const out=$("phraseOut");
+  out.dir=pack.dir;
+  out.textContent=`${pack.hello}\n${pack.help}\n${pack.stop}\n${pack.responsible}\nReview status: native-speaker review required before safety-critical use.`;
+});
 const UNITS={minute:1,minutes:1,minuto:1,minutos:1,hour:60,hours:60,hora:60,horas:60,day:1440,days:1440,dia:1440,dias:1440,week:10080,weeks:10080,semana:10080,semanas:10080};
-document.getElementById("reminderBtn").addEventListener("click",()=>{
-  const text=document.getElementById("reminder").value.trim();
+$("reminderBtn").addEventListener("click",()=>{
+  const text=$("reminder").value.trim();
   const m=text.match(/^(.*?)\s+(?:in|em)\s+(\d+)\s+([a-zç]+)\s*$/i);
-  const out=document.getElementById("reminderOut");
+  const out=$("reminderOut");
   if(!m||!(m[3].toLowerCase() in UNITS)){out.textContent="Could not parse that yet. Try: call mom in 2 hours";return;}
   const when=new Date(Date.now()+Number(m[2])*UNITS[m[3].toLowerCase()]*60000);
   out.textContent="Reminder plan (not sent anywhere):\nWhat: "+m[1]+"\nWhen: "+when.toLocaleString();
 });
-document.getElementById("priceBtn").addEventListener("click",()=>{
-  const was=Number(document.getElementById("was").value),now=Number(document.getElementById("now").value),target=Number(document.getElementById("target").value);
+$("priceBtn").addEventListener("click",()=>{
+  const was=Number($("was").value),now=Number($("now").value),target=Number($("target").value);
   const drop=was>0?((was-now)/was*100).toFixed(1):"0.0";
-  document.getElementById("priceOut").textContent=
+  $("priceOut").textContent=
     "Price moved from "+was+" to "+now+" ("+drop+"% drop).\n"+
     (now<=target?"Your target was reached. You decide whether to buy — nothing was bought.":"Target not reached yet. Nothing was bought.");
 });
-document.getElementById("studyBtn").addEventListener("click",()=>{
-  const topics=document.getElementById("topics").value.split(",").map(s=>s.trim()).filter(Boolean);
-  const days=Math.max(1,Math.min(30,Number(document.getElementById("days").value)||7));
+$("studyBtn").addEventListener("click",()=>{
+  const topics=$("topics").value.split(",").map(s=>s.trim()).filter(Boolean);
+  const days=Math.max(1,Math.min(30,Number($("days").value)||7));
   const lines=[];
   for(let d=1;d<=days;d++){
     const topic=topics.length?topics[(d-1)%topics.length]:"review";
     lines.push("Day "+d+": learn "+topic+" · review after +1, +3 and +7 days");
   }
-  document.getElementById("studyOut").textContent=lines.join("\n");
+  $("studyOut").textContent=lines.join("\n");
 });
 </script>
 </body>
