@@ -7,6 +7,10 @@ from automation_toolkit import (
     recipe_risk_class, recipe_inventory, recipe_search,
     export_manifest, recipe_contract_check,
     autonomy_policy, escalation_check,
+    autonomous_by_exception_plan, autonomous_by_exception_decision,
+    essential_phrase_pack, locale_format_plan,
+    simulator_adapter_plan, run_simulated_adapter,
+    hero_refinement_plan, recipe_refinement_queue,
     plan_diff, approval_scope_check, rate_limit_plan,
     event_continuity_guard, data_contract_firewall,
     semantic_unit_guard,
@@ -485,6 +489,78 @@ from automation_toolkit import (
     national_park_ranger_v2_plan,
     forest_ranger_v2_plan,
     beach_lifeguard_coordinator_v2_plan,
+    mountain_rescue_support_v2_plan,
+    river_safety_coordinator_v2_plan,
+    desert_safety_guide_v2_plan,
+    arctic_safety_guide_v2_plan,
+    jungle_safety_guide_v2_plan,
+    cave_safety_guide_v2_plan,
+    workplace_accessibility_v2_plan,
+    volcano_safety_guide_v2_plan,
+    earthquake_safety_guide_v2_plan,
+    tsunami_safety_guide_v2_plan,
+    hurricane_safety_guide_v2_plan,
+    scholarship_seeker_v2_plan,
+    country_variation_adapter_v2_plan,
+    recipe_depth_enhancer_v2_plan,
+    tornado_safety_guide_v2_plan,
+    flood_safety_guide_v2_plan,
+    project_quality_audit_v2_plan,
+    recipe_refinement_queue_v2_plan,
+    brazil_localization_v2_plan,
+    portugal_localization_v2_plan,
+    spanish_language_pack_v2_plan,
+    english_language_pack_v2_plan,
+    angola_localization_v2_plan,
+    mozambique_localization_v2_plan,
+    french_language_pack_v2_plan,
+    arabic_language_pack_v2_plan,
+    mandarin_language_pack_v2_plan,
+    hindi_language_pack_v2_plan,
+    bengali_language_pack_v2_plan,
+    russian_language_pack_v2_plan,
+    exam_preparation_v2_plan,
+    study_group_coordinator_v2_plan,
+    urdu_language_pack_v2_plan,
+    indonesian_language_pack_v2_plan,
+    italian_language_pack_v2_plan,
+    korean_language_pack_v2_plan,
+    turkish_language_pack_v2_plan,
+    vietnamese_language_pack_v2_plan,
+    persian_language_pack_v2_plan,
+    thai_language_pack_v2_plan,
+    polish_language_pack_v2_plan,
+    ukrainian_language_pack_v2_plan,
+    dutch_language_pack_v2_plan,
+    romanian_language_pack_v2_plan,
+    greek_language_pack_v2_plan,
+    czech_language_pack_v2_plan,
+    german_language_pack_v2_plan,
+    japanese_language_pack_v2_plan,
+    swedish_language_pack_v2_plan,
+    hungarian_language_pack_v2_plan,
+    danish_language_pack_v2_plan,
+    finnish_language_pack_v2_plan,
+    norwegian_language_pack_v2_plan,
+    bulgarian_language_pack_v2_plan,
+    croatian_language_pack_v2_plan,
+    serbian_language_pack_v2_plan,
+    slovak_language_pack_v2_plan,
+    slovenian_language_pack_v2_plan,
+    lithuanian_language_pack_v2_plan,
+    latvian_language_pack_v2_plan,
+    estonian_language_pack_v2_plan,
+    maltese_language_pack_v2_plan,
+    hebrew_language_pack_v2_plan,
+    amharic_language_pack_v2_plan,
+    irish_language_pack_v2_plan,
+    welsh_language_pack_v2_plan,
+    basque_language_pack_v2_plan,
+    catalan_language_pack_v2_plan,
+    galician_language_pack_v2_plan,
+    icelandic_language_pack_v2_plan,
+    albanian_language_pack_v2_plan,
+    macedonian_language_pack_v2_plan,
     supermarket_expiry_check,
     hotel_housekeeping_order, robot_route_conflict_check,
     evidence_gate, impact_graph, reality_reconciliation,
@@ -2053,7 +2129,7 @@ class TestOpinionAbsenceHeroes(unittest.TestCase):
         self.assertIn("remove from shelf", alerts[0]["suggestion"])
         with self.assertRaises(ValueError):
             supermarket_expiry_check([], within_days=True)
-        self.assertEqual(len(hero_recipes()["heroes"]), 5)
+        self.assertGreaterEqual(len(hero_recipes()["heroes"]), 10)
 
 
 class TestReceiptResidencyContracts(unittest.TestCase):
@@ -2784,7 +2860,28 @@ class TestOneButtonStart(unittest.TestCase):
             "San", "tudo", True)["ok"])
         self.assertFalse(one_button_start(
             "San", "tudo", False)["ok"])
+        by_exception = one_button_start(
+            "San", "home", False, responsible_on_call=True,
+            language="Portuguese", country="Brazil")
+        self.assertTrue(by_exception["ok"])
+        self.assertFalse(by_exception["constant_watching_required"])
         self.assertTrue(quick_setup_wizard("San")["ok"])
+
+    def test_cli_start_command(self):
+        import contextlib
+        import io
+        import json
+        from automation_cli import main
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(["start", "--owner", "GLOBAL",
+                         "--purpose", "home",
+                         "--language", "Portuguese",
+                         "--country", "Brazil"])
+        self.assertEqual(code, 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["mode"], "autonomous_by_exception")
+        self.assertFalse(result["constant_watching_required"])
 
 
 class TestPurposeContentGuards(unittest.TestCase):
@@ -3129,7 +3226,17 @@ class TestDisabilityAssistance(unittest.TestCase):
         for kind in ["visual", "hearing", "mobility",
                      "cognitive", "communication"]:
             self.assertTrue(disability_assistance_plan(
-                "Pessoa", kind, "Familia", True)["ok"])
+                "Pessoa", kind, "Familia", True,
+                consent_confirmed=True)["ok"])
+        by_exception = disability_assistance_plan(
+            "Pessoa", "visual", "Familia", False,
+            responsible_on_call=True,
+            communication_preference="voice",
+            consent_confirmed=True)
+        self.assertTrue(by_exception["ok"])
+        self.assertFalse(by_exception["constant_watching_required"])
+        self.assertFalse(disability_assistance_plan(
+            "Pessoa", "visual", "Familia", True)["ok"])
         self.assertFalse(disability_dignity_guard(
             "decide_for_person", False)["ok"])
 
@@ -3214,6 +3321,11 @@ class TestStoreAttendant(unittest.TestCase):
     def test_robot_attendant(self):
         self.assertTrue(store_attendant_robot_plan(
             "Loja", "Dono", True)["ok"])
+        by_exception = store_attendant_robot_plan(
+            "Loja", "Dono", False, responsible_on_call=True,
+            languages=["pt", "en"])
+        self.assertTrue(by_exception["ok"])
+        self.assertFalse(by_exception["constant_watching_required"])
         self.assertFalse(store_attendant_safety_guard(
             "charge_customer", False)["ok"])
 
@@ -4328,3 +4440,299 @@ class TestForestRangerV2(unittest.TestCase):
     def test_forest_ranger_v2_plan(self):
         self.assertTrue(forest_ranger_v2_plan("GLOBAL")["ok"])
         self.assertTrue(beach_lifeguard_coordinator_v2_plan("GLOBAL")["ok"])
+
+
+class TestMountainRescueSupport(unittest.TestCase):
+    def test_mountain_rescue_support_v2_plan(self):
+        self.assertTrue(mountain_rescue_support_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(river_safety_coordinator_v2_plan("GLOBAL")["ok"])
+
+
+class TestDesertSafetyGuide(unittest.TestCase):
+    def test_desert_safety_guide_v2_plan(self):
+        self.assertTrue(desert_safety_guide_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(arctic_safety_guide_v2_plan("GLOBAL")["ok"])
+
+
+class TestJungleSafetyGuide(unittest.TestCase):
+    def test_jungle_safety_guide_v2_plan(self):
+        self.assertTrue(jungle_safety_guide_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(cave_safety_guide_v2_plan("GLOBAL")["ok"])
+
+
+class TestWorkplaceAccessibility(unittest.TestCase):
+    def test_workplace_accessibility_v2_plan(self):
+        self.assertTrue(workplace_accessibility_v2_plan("GLOBAL")["ok"])
+
+
+class TestVolcanoSafetyGuide(unittest.TestCase):
+    def test_volcano_safety_guide_v2_plan(self):
+        self.assertTrue(volcano_safety_guide_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(earthquake_safety_guide_v2_plan("GLOBAL")["ok"])
+
+
+class TestTsunamiSafetyGuide(unittest.TestCase):
+    def test_tsunami_safety_guide_v2_plan(self):
+        self.assertTrue(tsunami_safety_guide_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(hurricane_safety_guide_v2_plan("GLOBAL")["ok"])
+
+
+class TestScholarshipSeeker(unittest.TestCase):
+    def test_scholarship_seeker_v2_plan(self):
+        self.assertTrue(scholarship_seeker_v2_plan("GLOBAL")["ok"])
+
+
+class TestCountryVariationAdapter(unittest.TestCase):
+    def test_country_variation_adapter_v2_plan(self):
+        self.assertTrue(country_variation_adapter_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(recipe_depth_enhancer_v2_plan("GLOBAL")["ok"])
+
+
+class TestTornadoSafetyGuide(unittest.TestCase):
+    def test_tornado_safety_guide_v2_plan(self):
+        self.assertTrue(tornado_safety_guide_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(flood_safety_guide_v2_plan("GLOBAL")["ok"])
+
+
+class TestProjectQualityAudit(unittest.TestCase):
+    def test_project_quality_audit_v2_plan(self):
+        self.assertTrue(project_quality_audit_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(recipe_refinement_queue_v2_plan("GLOBAL")["ok"])
+
+
+class TestBrazilLocalizationV2(unittest.TestCase):
+    def test_brazil_localization_v2_plan(self):
+        self.assertTrue(brazil_localization_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(portugal_localization_v2_plan("GLOBAL")["ok"])
+
+
+class TestSpanishLanguagePack(unittest.TestCase):
+    def test_spanish_language_pack_v2_plan(self):
+        self.assertTrue(spanish_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(english_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestAngolaLocalizationV2(unittest.TestCase):
+    def test_angola_localization_v2_plan(self):
+        self.assertTrue(angola_localization_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(mozambique_localization_v2_plan("GLOBAL")["ok"])
+
+
+class TestFrenchLanguagePack(unittest.TestCase):
+    def test_french_language_pack_v2_plan(self):
+        self.assertTrue(french_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(arabic_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestMandarinLanguagePack(unittest.TestCase):
+    def test_mandarin_language_pack_v2_plan(self):
+        self.assertTrue(mandarin_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(hindi_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestBengaliLanguagePack(unittest.TestCase):
+    def test_bengali_language_pack_v2_plan(self):
+        self.assertTrue(bengali_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(russian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestExamPreparationV2(unittest.TestCase):
+    def test_exam_preparation_v2_plan(self):
+        self.assertTrue(exam_preparation_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(study_group_coordinator_v2_plan("GLOBAL")["ok"])
+
+
+class TestUrduLanguagePack(unittest.TestCase):
+    def test_urdu_language_pack_v2_plan(self):
+        self.assertTrue(urdu_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(indonesian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestItalianLanguagePack(unittest.TestCase):
+    def test_italian_language_pack_v2_plan(self):
+        self.assertTrue(italian_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(korean_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestTurkishLanguagePack(unittest.TestCase):
+    def test_turkish_language_pack_v2_plan(self):
+        self.assertTrue(turkish_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(vietnamese_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestPersianLanguagePack(unittest.TestCase):
+    def test_persian_language_pack_v2_plan(self):
+        self.assertTrue(persian_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(thai_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestPolishLanguagePack(unittest.TestCase):
+    def test_polish_language_pack_v2_plan(self):
+        self.assertTrue(polish_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(ukrainian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestDutchLanguagePack(unittest.TestCase):
+    def test_dutch_language_pack_v2_plan(self):
+        self.assertTrue(dutch_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(romanian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestGreekLanguagePack(unittest.TestCase):
+    def test_greek_language_pack_v2_plan(self):
+        self.assertTrue(greek_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(czech_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestGermanLanguagePack(unittest.TestCase):
+    def test_german_language_pack_v2_plan(self):
+        self.assertTrue(german_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(japanese_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestSwedishLanguagePack(unittest.TestCase):
+    def test_swedish_language_pack_v2_plan(self):
+        self.assertTrue(swedish_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(hungarian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestDanishLanguagePack(unittest.TestCase):
+    def test_danish_language_pack_v2_plan(self):
+        self.assertTrue(danish_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(finnish_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestNorwegianLanguagePack(unittest.TestCase):
+    def test_norwegian_language_pack_v2_plan(self):
+        self.assertTrue(norwegian_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(bulgarian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestCroatianLanguagePack(unittest.TestCase):
+    def test_croatian_language_pack_v2_plan(self):
+        self.assertTrue(croatian_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(serbian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestSlovakLanguagePack(unittest.TestCase):
+    def test_slovak_language_pack_v2_plan(self):
+        self.assertTrue(slovak_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(slovenian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestLithuanianLanguagePack(unittest.TestCase):
+    def test_lithuanian_language_pack_v2_plan(self):
+        self.assertTrue(lithuanian_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(latvian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestEstonianLanguagePack(unittest.TestCase):
+    def test_estonian_language_pack_v2_plan(self):
+        self.assertTrue(estonian_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(maltese_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestHebrewLanguagePack(unittest.TestCase):
+    def test_hebrew_language_pack_v2_plan(self):
+        self.assertTrue(hebrew_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(amharic_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestIrishLanguagePack(unittest.TestCase):
+    def test_irish_language_pack_v2_plan(self):
+        self.assertTrue(irish_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(welsh_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestBasqueLanguagePack(unittest.TestCase):
+    def test_basque_language_pack_v2_plan(self):
+        self.assertTrue(basque_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(catalan_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class TestGalicianLanguagePack(unittest.TestCase):
+    def test_galician_language_pack_v2_plan(self):
+        self.assertTrue(galician_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(icelandic_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class AutonomousByExceptionTests(unittest.TestCase):
+    def test_plan_needs_no_constant_watching(self):
+        plan = autonomous_by_exception_plan(
+            "GLOBAL", responsible_human="responsible person",
+            allowed_actions=["organize", "report"],
+            limits={"max_actions": 100})
+        self.assertTrue(plan["ok"])
+        self.assertFalse(plan["constant_watching_required"])
+        self.assertTrue(
+            plan["critical_sectors"]["responsible_human_on_call_required"])
+
+    def test_green_runs_alone(self):
+        decision = autonomous_by_exception_decision()
+        self.assertEqual(decision["level"], "green")
+        self.assertFalse(decision["human_needed"])
+
+    def test_yellow_repairs_itself(self):
+        decision = autonomous_by_exception_decision(
+            status="transient_error", self_repair_attempts=0)
+        self.assertEqual(decision["level"], "yellow")
+        self.assertEqual(decision["action"], "self_repair_and_retry")
+        self.assertFalse(decision["human_needed"])
+
+    def test_red_safe_stops_and_escalates(self):
+        decision = autonomous_by_exception_decision(
+            risk="HIGH", reversible=False)
+        self.assertEqual(decision["level"], "red")
+        self.assertTrue(decision["human_needed"])
+        self.assertTrue(decision["safe_stop_required"])
+
+    def test_critical_sector_needs_responsible_on_call(self):
+        decision = autonomous_by_exception_decision(
+            critical_sector=True, responsible_human_available=False)
+        self.assertEqual(decision["level"], "red")
+        self.assertIn("no_responsible_human_on_call", decision["reasons"])
+
+    def test_invalid_confidence_is_rejected(self):
+        with self.assertRaises(ValueError):
+            autonomous_by_exception_decision(confidence=1.5)
+
+
+class TestAlbanianLanguagePack(unittest.TestCase):
+    def test_albanian_language_pack_v2_plan(self):
+        self.assertTrue(albanian_language_pack_v2_plan("GLOBAL")["ok"])
+        self.assertTrue(macedonian_language_pack_v2_plan("GLOBAL")["ok"])
+
+
+class RefinementModulesTests(unittest.TestCase):
+    def test_essential_phrases_and_rtl(self):
+        self.assertEqual(essential_phrase_pack("Portuguese")["phrases"]["hello"], "Olá")
+        arabic = essential_phrase_pack("ar")
+        self.assertEqual(arabic["direction"], "rtl")
+        self.assertIn("native_speaker_review", arabic["review_status"])
+        self.assertFalse(essential_phrase_pack("unknown-language")["ok"])
+        self.assertTrue(locale_format_plan("ar", "Egypt")["ok"])
+
+    def test_adapter_simulator_blocks_unsafe_actions(self):
+        self.assertTrue(simulator_adapter_plan("ros2")["simulator_first"])
+        result = run_simulated_adapter(
+            "ros2", ["read_status", "move_robot", "disable_safety"])
+        self.assertFalse(result["real_effect"])
+        self.assertEqual(result["results"][0]["status"], "simulated")
+        self.assertEqual(result["results"][1]["status"], "needs_approval")
+        self.assertEqual(result["results"][2]["status"], "blocked")
+
+    def test_refinement_queue_prioritizes_heroes(self):
+        self.assertIn("one_button_start", hero_refinement_plan()["heroes"])
+        queue = recipe_refinement_queue([
+            {"name": "ordinary_plan", "maturity": "experimental", "risk": "R1"},
+            {"name": "one_button_start", "maturity": "preview", "risk": "R1"},
+        ])["queue"]
+        self.assertEqual(queue[0]["name"], "one_button_start")
+
+    def test_short_recipes_have_exception_phases(self):
+        from automation_toolkit import spanish_language_pack_v2_plan
+        plan = spanish_language_pack_v2_plan("GLOBAL")
+        self.assertIn("green", plan["phases"])
+        self.assertTrue(plan["needs_domain_refinement"])
+        self.assertTrue(any("native speakers" in item
+                            for item in plan["phases"]["prepare"]))
