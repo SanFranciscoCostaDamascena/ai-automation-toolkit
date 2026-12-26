@@ -18,7 +18,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
-__version__ = "3.147.0"
+from automation_adapters import run_simulated_adapter, simulator_adapter_plan
+from automation_languages import essential_phrase_pack, locale_format_plan
+from automation_refinement import hero_refinement_plan, recipe_refinement_queue
+
+__version__ = "3.188.0"
 
 __all__ = [
     "Task",
@@ -264,6 +268,8 @@ __all__ = [
     "reality_reconciliation",
     "autonomy_policy",
     "escalation_check",
+    "autonomous_by_exception_plan",
+    "autonomous_by_exception_decision",
     "export_manifest",
     "RECIPE_CATEGORIES",
     "recipe_contract_check",
@@ -277,6 +283,12 @@ __all__ = [
     "recipe_risk_class",
     "recipe_inventory",
     "recipe_search",
+    "essential_phrase_pack",
+    "locale_format_plan",
+    "simulator_adapter_plan",
+    "run_simulated_adapter",
+    "hero_refinement_plan",
+    "recipe_refinement_queue",
 ]
 
 
@@ -3628,6 +3640,181 @@ def escalation_check(status: str, reversible: bool = True,
             "message": "handled automatically, audit logged"}
 
 
+def autonomous_by_exception_plan(owner: str,
+                                 responsible_human: str | None = None,
+                                 allowed_actions: list[str] | None = None,
+                                 limits: dict | None = None,
+                                 max_self_repair_attempts: int = 2) -> dict:
+    """Configure autonomy by exception.
+
+    The owner configures the boundaries once. Safe work then runs without
+    anyone watching constantly. The system repairs small, reversible
+    problems by itself and calls the responsible human only for an
+    exception: unresolved error, uncertainty, a reached limit, high risk,
+    an irreversible action, or anything outside the approved boundaries.
+    Critical sectors still need a named responsible human on call and the
+    manufacturer's certified safety layer; on call is not constant watching.
+    """
+    if not isinstance(owner, str) or not owner.strip():
+        raise ValueError("owner is required")
+    responsible = responsible_human or owner
+    if not isinstance(responsible, str) or not responsible.strip():
+        raise ValueError("responsible_human is required")
+    if (isinstance(max_self_repair_attempts, bool)
+            or not isinstance(max_self_repair_attempts, int)
+            or not 0 <= max_self_repair_attempts <= 5):
+        raise ValueError("max_self_repair_attempts must be an integer from 0 to 5")
+    actions = list(allowed_actions or [])
+    if any(not isinstance(action, str) or not action.strip()
+           for action in actions):
+        raise ValueError("allowed_actions must contain non-empty strings")
+    if limits is not None and not isinstance(limits, dict):
+        raise ValueError("limits must be a dict")
+    return {
+        "ok": True,
+        "mode": "autonomous_by_exception",
+        "owner": owner.strip(),
+        "responsible_human": responsible.strip(),
+        "constant_watching_required": False,
+        "setup_once": [
+            "choose the goal and allowed actions",
+            "set money, time, place and action limits",
+            "choose the responsible human who receives exceptions",
+            "test in simulation or dry-run before live use",
+            "keep pause, stop, rollback and audit always available",
+        ],
+        "allowed_actions": actions,
+        "limits": dict(limits or {}),
+        "max_self_repair_attempts": max_self_repair_attempts,
+        "levels": {
+            "green": "known, safe, reversible, preauthorized and inside limits: run alone",
+            "yellow": "small reversible problem or lower confidence: verify, repair or roll back alone, then continue",
+            "red": "unresolved error, uncertainty, limit reached, high risk or irreversible action: safe-stop and call the responsible human",
+        },
+        "self_repair": [
+            "retry only transient errors, with backoff and an attempt limit",
+            "verify the result before repeating an action",
+            "roll back to the last known-good state when possible",
+            "never repeat an action whose outcome is unknown",
+        ],
+        "escalate_when": [
+            "self-repair attempts are exhausted",
+            "evidence is contradictory, stale or missing",
+            "confidence is too low for the risk",
+            "a limit would be exceeded",
+            "the action is irreversible or outside preauthorization",
+            "a critical sector has no responsible human on call",
+        ],
+        "critical_sectors": {
+            "responsible_human_on_call_required": True,
+            "constant_watching_required": False,
+            "certified_safety_layer_required": True,
+            "rule": "one responsible human may supervise many units by exception; movement and clinical or legal decisions stay with certified systems and qualified people",
+        },
+        "audit": [
+            "record what ran, why it was allowed and what changed",
+            "record every self-repair, safe stop and escalation",
+            "show a short exception summary with safe options",
+        ],
+        "rule": "configure once, run alone inside the boundaries, repair small problems alone, and call a human only for exceptions",
+    }
+
+
+def autonomous_by_exception_decision(status: str = "ok",
+                                     risk: str = "LOW",
+                                     reversible: bool = True,
+                                     within_limits: bool = True,
+                                     preauthorized: bool = True,
+                                     confidence: float = 1.0,
+                                     self_repair_attempts: int = 0,
+                                     max_self_repair_attempts: int = 2,
+                                     critical_sector: bool = False,
+                                     responsible_human_available: bool = True) -> dict:
+    """Classify one step as green, yellow or red for exception autonomy."""
+    valid_statuses = {"ok", "transient_error", "error", "conflict",
+                      "stale", "unknown_outcome"}
+    valid_risks = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+    if status not in valid_statuses:
+        raise ValueError(f"status must be one of {sorted(valid_statuses)}")
+    if risk not in valid_risks:
+        raise ValueError(f"risk must be one of {sorted(valid_risks)}")
+    if (isinstance(confidence, bool)
+            or not isinstance(confidence, (int, float))
+            or not 0 <= float(confidence) <= 1):
+        raise ValueError("confidence must be a number from 0 to 1")
+    for name, value in (("self_repair_attempts", self_repair_attempts),
+                        ("max_self_repair_attempts", max_self_repair_attempts)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"{name} must be a non-negative integer")
+    if max_self_repair_attempts > 5:
+        raise ValueError("max_self_repair_attempts must be at most 5")
+
+    red_reasons = []
+    if risk in ("HIGH", "CRITICAL"):
+        red_reasons.append("high_risk")
+    if reversible is not True:
+        red_reasons.append("irreversible")
+    if within_limits is not True:
+        red_reasons.append("limit_reached")
+    if preauthorized is not True:
+        red_reasons.append("outside_preauthorization")
+    if status in ("conflict", "stale", "unknown_outcome"):
+        red_reasons.append(status)
+    if float(confidence) < 0.70:
+        red_reasons.append("low_confidence")
+    if critical_sector and responsible_human_available is not True:
+        red_reasons.append("no_responsible_human_on_call")
+    if status in ("transient_error", "error") and (
+            self_repair_attempts >= max_self_repair_attempts):
+        red_reasons.append("self_repair_exhausted")
+
+    if red_reasons:
+        return {
+            "level": "red",
+            "action": "safe_stop_and_escalate",
+            "human_needed": True,
+            "constant_watching_required": False,
+            "safe_stop_required": True,
+            "notify_responsible_human": True,
+            "reasons": red_reasons,
+            "audit_required": True,
+        }
+    if status in ("transient_error", "error"):
+        return {
+            "level": "yellow",
+            "action": "self_repair_and_retry",
+            "human_needed": False,
+            "constant_watching_required": False,
+            "safe_stop_required": False,
+            "notify_responsible_human": False,
+            "next_self_repair_attempt": self_repair_attempts + 1,
+            "reasons": [status],
+            "audit_required": True,
+        }
+    if float(confidence) < 0.90:
+        return {
+            "level": "yellow",
+            "action": "verify_before_continuing",
+            "human_needed": False,
+            "constant_watching_required": False,
+            "safe_stop_required": False,
+            "notify_responsible_human": False,
+            "reasons": ["confidence_below_green_threshold"],
+            "audit_required": True,
+        }
+    return {
+        "level": "green",
+        "action": ("run_autonomously_with_responsible_on_call"
+                   if critical_sector else "run_autonomously"),
+        "human_needed": False,
+        "constant_watching_required": False,
+        "safe_stop_required": False,
+        "notify_responsible_human": False,
+        "reasons": [],
+        "audit_required": True,
+    }
+
+
 # --- Opt-in automatic actions ---------------------------------------------
 # Buying, paying, sending and deleting are OFF by default. The owner of
 # the automation turns each switch on explicitly, can set a maximum
@@ -4522,6 +4709,12 @@ def recipe_inventory() -> dict:
         "event_continuity_guard", "data_contract_firewall",
         "semantic_unit_guard", "evidence_gate", "autonomy_policy",
         "escalation_check", "recipe_contract_check",
+        "autonomous_by_exception_plan",
+        "autonomous_by_exception_decision",
+        "one_button_start", "quick_setup_wizard",
+        "essential_phrase_pack", "locale_format_plan",
+        "simulator_adapter_plan", "run_simulated_adapter",
+        "hero_refinement_plan", "recipe_refinement_queue",
     }
     items, by_risk, by_maturity = [], {}, {}
     for entry in list_recipes():
@@ -5533,7 +5726,7 @@ def absence_receipt(chained: list[dict], action_kind: str) -> dict:
 
 
 def hero_recipes() -> dict:
-    """The five hero recipes: documented deeply, verified first.
+    """Hero recipes: documented deeply, verified first.
 
     Chosen with Claude: one verification, one organization, one
     read-only financial, the audit core, one for programmers. The
@@ -5557,6 +5750,21 @@ def hero_recipes() -> dict:
         {"name": "recipe_contract_check", "kind": "programmers",
          "promise": "Registry invariants checked for contributors/CI.",
          "does_not": "Certify any recipe is safe to integrate."},
+        {"name": "one_button_start", "kind": "starting_point",
+         "promise": "Configure purpose, language, country, limits and schedule once.",
+         "does_not": "Turn on dangerous switches or start physical movement."},
+        {"name": "autonomous_by_exception_decision", "kind": "autonomy",
+         "promise": "Green runs alone, yellow self-repairs, red safe-stops and escalates.",
+         "does_not": "Remove the responsible human from critical sectors."},
+        {"name": "disability_assistance_plan", "kind": "accessibility",
+         "promise": "Person-led support with consent, dignity and accessible routes.",
+         "does_not": "Diagnose, decide for the person or replace professionals."},
+        {"name": "store_attendant_robot_plan", "kind": "store",
+         "promise": "Kind, accessible customer guidance with human staff reachable.",
+         "does_not": "Pressure anyone to buy or charge without approval."},
+        {"name": "essential_phrase_pack", "kind": "language",
+         "promise": "Essential reviewed-pending phrases with direction and fallback.",
+         "does_not": "Claim complete translation or invent sign language."},
     ], "note": "Heroes lose the spot if review goes stale; the "
                "catalog count is not the showcase."}
 
@@ -8793,47 +9001,80 @@ def local_capability_surface_reconciliation(declared: list[str],
 # ---------------------------------------------------------------------------
 
 def one_button_start(owner: str, purpose: str,
-                     watcher_present: bool) -> dict:
-    """Press one button, quick setup, everything starts.
+                     watcher_present: bool = False,
+                     responsible_on_call: bool = False,
+                     language: str = "",
+                     country: str = "",
+                     limits: dict | None = None,
+                     schedule: str = "") -> dict:
+    """Press one button, quick setup, autonomous-by-exception starts.
 
-    Safety switches stay off until the owner turns them on;
-    the owner watches and can stop everything anytime.
+    Nobody must watch constantly. A named owner or responsible human must
+    be reachable for red exceptions. Safety switches stay off until the
+    owner turns them on, and stopping is always available.
     """
     if not str(owner or "").strip():
         return {"ok": False, "escalate": True,
                 "reason": "named owner required"}
-    if watcher_present is not True:
+    if watcher_present is not True and responsible_on_call is not True:
         return {"ok": False, "escalate": True,
-                "reason": "owner watching required to start"}
+                "reason": "responsible human on call required to start"}
+    plan = autonomous_by_exception_plan(
+        owner, responsible_human=owner, limits=limits)
     return {"ok": True, "escalate": False, "owner": owner,
             "purpose": purpose,
+            "language": language,
+            "country": country,
+            "schedule": schedule,
+            "mode": "autonomous_by_exception",
+            "constant_watching_required": False,
+            "responsible_on_call": True,
             "quick_setup": ["choose purpose profile",
                             "choose language and country",
                             "confirm limits",
+                            "choose responsible human for exceptions",
                             "press start"],
-            "starts": ["all recipes for the purpose",
-                       "routines at owner pace",
-                       "watcher panel with everything",
+            "starts": ["recipes assigned to the purpose",
+                       "green work runs alone inside limits",
+                       "yellow problems are verified, repaired or rolled back",
+                       "red exceptions safe-stop and call the responsible human",
                        "audit of every action"],
+            "exception_plan": plan,
             "safety": ["purchase/payment/send/delete switches "
                        "off by default",
-                       "pause on any error",
-                       "stop button always available"],
+                       "unknown outcomes are never repeated automatically",
+                       "pause, stop and rollback always available"],
             "note": "One button, every legitimate purpose, "
-                    "owner in command."}
+                    "owner in command without constant watching."}
 
 
-def quick_setup_wizard(owner: str) -> dict:
-    """Five quick questions and the project is ready."""
+def quick_setup_wizard(owner: str,
+                       answers: dict | None = None) -> dict:
+    """Five quick questions and autonomous-by-exception is ready."""
     if not str(owner or "").strip():
         return {"ok": False, "escalate": True,
                 "reason": "named owner required"}
+    answers = dict(answers or {})
     return {"ok": True, "escalate": False, "owner": owner,
             "questions": ["What do you want to automate?",
                           "Home, work, business or study?",
                           "Which language and country?",
                           "What limits should I respect?",
                           "When should routines run?"],
+            "answers": answers,
+            "configured": bool(answers),
+            "mode": "autonomous_by_exception",
+            "constant_watching_required": False,
+            "confirmation_summary": {
+                "purpose": answers.get("purpose", ""),
+                "place": answers.get("place", ""),
+                "language": answers.get("language", ""),
+                "country": answers.get("country", ""),
+                "limits": answers.get("limits", {}),
+                "schedule": answers.get("schedule", ""),
+                "dangerous_switches": "off by default",
+                "human_called_only_for": "red exceptions",
+            },
             "note": "Answers configure everything; change "
                     "anytime."}
 
@@ -10290,11 +10531,21 @@ def disaster_safety_guard(action: str) -> dict:
 def disability_assistance_plan(person: str,
                                support_kind: str,
                                owner: str,
-                               watcher_present: bool) -> dict:
-    """Help with dignity, person in command."""
+                               watcher_present: bool = False,
+                               responsible_on_call: bool = False,
+                               communication_preference: str = "",
+                               consent_confirmed: bool = False) -> dict:
+    """Help with dignity, person in command.
+
+    Autonomous by exception: no constant watching is required when a
+    responsible human is on call. Consent is explicit; silence is not
+    consent and refusal is never punished.
+    """
     kinds = {"visual", "hearing", "mobility",
              "cognitive", "communication", "autism_support",
              "chronic_illness", "elderly_care"}
+    preferences = {"voice", "text", "captions", "sign_language",
+                   "plain_language", "pictograms", ""}
     problems = []
     if not str(person or "").strip():
         problems.append("person required")
@@ -10302,16 +10553,49 @@ def disability_assistance_plan(person: str,
         problems.append(f"unknown support: {support_kind}")
     if not str(owner or "").strip():
         problems.append("named owner required")
-    if watcher_present is not True:
-        problems.append("watcher required")
+    if watcher_present is not True and responsible_on_call is not True:
+        problems.append("responsible human on call required")
+    if communication_preference not in preferences:
+        problems.append("unknown communication preference")
+    if consent_confirmed is not True:
+        problems.append("explicit consent required")
+    by_kind = {
+        "visual": ["describe surroundings and obstacles by voice",
+                   "read text aloud only with consent",
+                   "guide without pulling or deciding the route"],
+        "hearing": ["captions and visual alerts",
+                    "local sign language through qualified people",
+                    "never shout or speak over the person"],
+        "mobility": ["accessible route and rest points",
+                     "carry or reach only as requested",
+                     "stop safely on uncertainty"],
+        "cognitive": ["one clear step at a time",
+                      "repeat without impatience",
+                      "confirm understanding kindly"],
+        "communication": ["person chooses voice, text, captions or sign language",
+                          "wait for the full answer",
+                          "never finish sentences for the person"],
+        "autism_support": ["predictable routine and low-sensory option",
+                           "warn before changes",
+                           "quiet exit always available"],
+        "chronic_illness": ["routine reminders chosen by the person",
+                            "call family or professional fast on red exception",
+                            "never diagnose, prescribe or change treatment"],
+        "elderly_care": ["patient pace and clear choices",
+                         "fall or emergency alert path",
+                         "family contact only with consent"],
+    }
     return {"ok": not problems, "escalate": bool(problems),
             "problems": problems, "person": person,
             "support_kind": support_kind,
-            "helps": ["describe surroundings by voice",
-                      "sign language and captions",
-                      "guide, carry and reach safely",
-                      "reminders in simple clear steps",
-                      "call family or professional fast"],
+            "communication_preference": communication_preference,
+            "constant_watching_required": False,
+            "helps": by_kind.get(support_kind, []),
+            "phases": {
+                "green": "person-approved routine help runs alone inside limits",
+                "yellow": "verify or adapt communication and route, then continue",
+                "red": "safe-stop and call the responsible human or professional",
+            },
             "note": "Person commands, consent first, "
                     "dignity always; professionals decide "
                     "health."}
@@ -10336,9 +10620,81 @@ def disability_dignity_guard(action: str,
 
 def _simple_plan(name: str, owner: str, steps: list[str],
                  note: str) -> dict:
+    """Structured plan used by shorter recipes.
+
+    The domain steps stay specific to the recipe; the surrounding
+    phases make every short recipe explicit about consent, limits,
+    accessibility, self-repair, safe stop, rollback and audit. It is
+    still marked experimental until the domain itself is deepened.
+    """
     ok = bool(str(owner or "").strip())
-    return {"ok": ok, "escalate": not ok, "plan": name,
-            "steps": steps, "note": note}
+    lowered = str(name).lower()
+    domain_checks = []
+    if "language" in lowered or "localization" in lowered:
+        domain_checks += [
+            "use essential phrases only until native speakers review them",
+            "confirm local sign language, captions, voice and plain language",
+            "confirm date, number, currency, address and time-zone formats locally",
+        ]
+    if any(word in lowered for word in ("robot", "humanoid", "vehicle", "drone", "train", "boat")):
+        domain_checks += [
+            "simulate the route and failure cases before any real use",
+            "certified manufacturer layer commands movement",
+            "responsible human on call; safe stop on uncertainty",
+        ]
+    if any(word in lowered for word in ("hospital", "clinic", "medicine", "health", "dentist")):
+        domain_checks += [
+            "no patient data in the plan",
+            "qualified professional decides every clinical step",
+            "alert and checklist only; never diagnose or prescribe",
+        ]
+    if any(word in lowered for word in ("store", "supermarket", "shop", "checkout")):
+        domain_checks += [
+            "show price and stock honestly; never pressure anyone to buy",
+            "accessible route, queue and checkout help",
+            "human staff reachable; money only with approval",
+        ]
+    if any(word in lowered for word in ("prison", "jail", "inmate", "correctional")):
+        domain_checks += [
+            "human rights, health, education, visits and family contact first",
+            "never punish, use force or decide release",
+            "qualified staff and legal oversight remain responsible",
+        ]
+    if any(word in lowered for word in ("disability", "accessibility", "elderly", "blind", "deaf")):
+        domain_checks += [
+            "consent first; silence is not consent; refusal is never punished",
+            "person chooses voice, text, captions, sign language or plain language",
+            "never infer diagnosis or decide for the person",
+        ]
+    if not domain_checks:
+        domain_checks = [
+            "confirm the goal, limits and responsible human",
+            "preview the result before any external effect",
+            "keep a rollback or safe-stop path",
+        ]
+    return {
+        "ok": ok,
+        "escalate": not ok,
+        "plan": name,
+        "owner": owner,
+        "maturity": "experimental",
+        "needs_domain_refinement": True,
+        "steps": steps,
+        "phases": {
+            "prepare": domain_checks,
+            "green": "safe, reversible and preauthorized work runs alone inside limits",
+            "yellow": "verify, self-repair or roll back small problems, then continue",
+            "red": "safe-stop and call the responsible human on unresolved error, uncertainty, limit, high risk or irreversible action",
+        },
+        "accessibility": [
+            "voice, text, captions and plain language",
+            "local sign language through qualified people; never invent signs",
+            "refusing must be as easy as accepting",
+        ],
+        "privacy": "collect the minimum, keep it local when possible, never share without consent",
+        "audit": "record decisions, self-repairs, safe stops and escalations",
+        "note": note,
+    }
 
 
 def firefighter_support_plan(owner: str) -> dict:
@@ -10651,23 +11007,36 @@ def community_minor_intermediation_contract(
 # ---------------------------------------------------------------------------
 
 def store_attendant_robot_plan(store: str, owner: str,
-                               watcher_present: bool
+                               watcher_present: bool = False,
+                               responsible_on_call: bool = False,
+                               languages: list[str] | None = None
                                ) -> dict:
-    """Robot attendant for any store."""
+    """Robot attendant for any store, autonomous by exception."""
     problems = []
     if not str(store or "").strip():
         problems.append("store required")
     if not str(owner or "").strip():
         problems.append("named owner required")
-    if watcher_present is not True:
-        problems.append("watcher required")
+    if watcher_present is not True and responsible_on_call is not True:
+        problems.append("responsible human on call required")
     return {"ok": not problems, "escalate": bool(problems),
             "problems": problems, "store": store,
+            "languages": list(languages or []),
+            "constant_watching_required": False,
             "attends": ["greet and ask what customer needs",
-                        "show products, prices and stock",
-                        "guide to shelf or fitting room",
+                        "show honest products, prices and stock",
+                        "guide by an accessible route to shelf or fitting room",
                         "queue, pickup and delivery help",
-                        "call human staff when needed"],
+                        "voice, text, captions and local sign-language path",
+                        "call human staff for payment, doubt or red exception"],
+            "phases": {
+                "green": "greeting, information and accessible guidance run alone",
+                "yellow": "verify stock, price or route; offer human staff if unsure",
+                "red": "safe-stop and call staff for safety, payment, complaint or uncertainty",
+            },
+            "never": ["pressure anyone to buy", "block exits",
+                      "store face data without consent",
+                      "charge without approval"],
             "note": "Kind, patient, accessible; human staff "
                     "always reachable; never pressure "
                     "anyone to buy."}
@@ -14387,6 +14756,763 @@ def beach_lifeguard_coordinator_v2_plan(owner: str) -> dict:
         "Dignity and safety first.")
 
 
+# Grok round: mountain and river.
+
+def mountain_rescue_support_v2_plan(owner: str) -> dict:
+    """Mountain rescue support v2 assistant."""
+    return _simple_plan(
+        "mountain_rescue_support_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def river_safety_coordinator_v2_plan(owner: str) -> dict:
+    """River safety coordinator v2 assistant."""
+    return _simple_plan(
+        "river_safety_coordinator_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: desert and arctic.
+
+def desert_safety_guide_v2_plan(owner: str) -> dict:
+    """Desert safety guide v2 assistant."""
+    return _simple_plan(
+        "desert_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def arctic_safety_guide_v2_plan(owner: str) -> dict:
+    """Arctic safety guide v2 assistant."""
+    return _simple_plan(
+        "arctic_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: jungle and cave.
+
+def jungle_safety_guide_v2_plan(owner: str) -> dict:
+    """Jungle safety guide v2 assistant."""
+    return _simple_plan(
+        "jungle_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def cave_safety_guide_v2_plan(owner: str) -> dict:
+    """Cave safety guide v2 assistant."""
+    return _simple_plan(
+        "cave_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Claude round: workplace accessibility.
+def workplace_accessibility_v2_plan(owner: str) -> dict:
+    """Workplace accessibility v2 assistant."""
+    return _simple_plan(
+        "workplace_accessibility_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: volcano and earthquake.
+
+def volcano_safety_guide_v2_plan(owner: str) -> dict:
+    """Volcano safety guide v2 assistant."""
+    return _simple_plan(
+        "volcano_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def earthquake_safety_guide_v2_plan(owner: str) -> dict:
+    """Earthquake safety guide v2 assistant."""
+    return _simple_plan(
+        "earthquake_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: tsunami and hurricane.
+
+def tsunami_safety_guide_v2_plan(owner: str) -> dict:
+    """Tsunami safety guide v2 assistant."""
+    return _simple_plan(
+        "tsunami_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def hurricane_safety_guide_v2_plan(owner: str) -> dict:
+    """Hurricane safety guide v2 assistant."""
+    return _simple_plan(
+        "hurricane_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# ChatGPT round: scholarship seeker.
+def scholarship_seeker_v2_plan(owner: str) -> dict:
+    """Scholarship seeker v2 assistant."""
+    return _simple_plan(
+        "scholarship_seeker_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Own round: country variations and recipe depth.
+
+def country_variation_adapter_v2_plan(owner: str) -> dict:
+    """Country variation adapter v2 assistant."""
+    return _simple_plan(
+        "country_variation_adapter_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def recipe_depth_enhancer_v2_plan(owner: str) -> dict:
+    """Recipe depth enhancer v2 assistant."""
+    return _simple_plan(
+        "recipe_depth_enhancer_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: tornado and flood.
+
+def tornado_safety_guide_v2_plan(owner: str) -> dict:
+    """Tornado safety guide v2 assistant."""
+    return _simple_plan(
+        "tornado_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def flood_safety_guide_v2_plan(owner: str) -> dict:
+    """Flood safety guide v2 assistant."""
+    return _simple_plan(
+        "flood_safety_guide_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Own round: quality audit and refinement queue.
+
+def project_quality_audit_v2_plan(owner: str) -> dict:
+    """Project quality audit v2 assistant."""
+    return _simple_plan(
+        "project_quality_audit_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def recipe_refinement_queue_v2_plan(owner: str) -> dict:
+    """Recipe refinement queue v2 assistant."""
+    return _simple_plan(
+        "recipe_refinement_queue_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Brazil and Portugal localization.
+
+def brazil_localization_v2_plan(owner: str) -> dict:
+    """Brazil localization v2 assistant."""
+    return _simple_plan(
+        "brazil_localization_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def portugal_localization_v2_plan(owner: str) -> dict:
+    """Portugal localization v2 assistant."""
+    return _simple_plan(
+        "portugal_localization_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Own round: Spanish and English language packs.
+
+def spanish_language_pack_v2_plan(owner: str) -> dict:
+    """Spanish language pack v2 assistant."""
+    return _simple_plan(
+        "spanish_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def english_language_pack_v2_plan(owner: str) -> dict:
+    """English language pack v2 assistant."""
+    return _simple_plan(
+        "english_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Angola and Mozambique localization.
+
+def angola_localization_v2_plan(owner: str) -> dict:
+    """Angola localization v2 assistant."""
+    return _simple_plan(
+        "angola_localization_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def mozambique_localization_v2_plan(owner: str) -> dict:
+    """Mozambique localization v2 assistant."""
+    return _simple_plan(
+        "mozambique_localization_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: French and Arabic language packs.
+
+def french_language_pack_v2_plan(owner: str) -> dict:
+    """French language pack v2 assistant."""
+    return _simple_plan(
+        "french_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def arabic_language_pack_v2_plan(owner: str) -> dict:
+    """Arabic language pack v2 assistant."""
+    return _simple_plan(
+        "arabic_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Mandarin and Hindi language packs.
+
+def mandarin_language_pack_v2_plan(owner: str) -> dict:
+    """Mandarin language pack v2 assistant."""
+    return _simple_plan(
+        "mandarin_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def hindi_language_pack_v2_plan(owner: str) -> dict:
+    """Hindi language pack v2 assistant."""
+    return _simple_plan(
+        "hindi_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Bengali and Russian language packs.
+
+def bengali_language_pack_v2_plan(owner: str) -> dict:
+    """Bengali language pack v2 assistant."""
+    return _simple_plan(
+        "bengali_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def russian_language_pack_v2_plan(owner: str) -> dict:
+    """Russian language pack v2 assistant."""
+    return _simple_plan(
+        "russian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# ChatGPT round: exam preparation and study group.
+
+def exam_preparation_v2_plan(owner: str) -> dict:
+    """Exam preparation v2 assistant."""
+    return _simple_plan(
+        "exam_preparation_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def study_group_coordinator_v2_plan(owner: str) -> dict:
+    """Study group coordinator v2 assistant."""
+    return _simple_plan(
+        "study_group_coordinator_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Urdu and Indonesian language packs.
+
+def urdu_language_pack_v2_plan(owner: str) -> dict:
+    """Urdu language pack v2 assistant."""
+    return _simple_plan(
+        "urdu_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def indonesian_language_pack_v2_plan(owner: str) -> dict:
+    """Indonesian language pack v2 assistant."""
+    return _simple_plan(
+        "indonesian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Italian and Korean language packs.
+
+def italian_language_pack_v2_plan(owner: str) -> dict:
+    """Italian language pack v2 assistant."""
+    return _simple_plan(
+        "italian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def korean_language_pack_v2_plan(owner: str) -> dict:
+    """Korean language pack v2 assistant."""
+    return _simple_plan(
+        "korean_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Turkish and Vietnamese language packs.
+
+def turkish_language_pack_v2_plan(owner: str) -> dict:
+    """Turkish language pack v2 assistant."""
+    return _simple_plan(
+        "turkish_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def vietnamese_language_pack_v2_plan(owner: str) -> dict:
+    """Vietnamese language pack v2 assistant."""
+    return _simple_plan(
+        "vietnamese_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Persian and Thai language packs.
+
+def persian_language_pack_v2_plan(owner: str) -> dict:
+    """Persian language pack v2 assistant."""
+    return _simple_plan(
+        "persian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def thai_language_pack_v2_plan(owner: str) -> dict:
+    """Thai language pack v2 assistant."""
+    return _simple_plan(
+        "thai_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Polish and Ukrainian language packs.
+
+def polish_language_pack_v2_plan(owner: str) -> dict:
+    """Polish language pack v2 assistant."""
+    return _simple_plan(
+        "polish_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def ukrainian_language_pack_v2_plan(owner: str) -> dict:
+    """Ukrainian language pack v2 assistant."""
+    return _simple_plan(
+        "ukrainian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Dutch and Romanian language packs.
+
+def dutch_language_pack_v2_plan(owner: str) -> dict:
+    """Dutch language pack v2 assistant."""
+    return _simple_plan(
+        "dutch_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def romanian_language_pack_v2_plan(owner: str) -> dict:
+    """Romanian language pack v2 assistant."""
+    return _simple_plan(
+        "romanian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Greek and Czech language packs.
+
+def greek_language_pack_v2_plan(owner: str) -> dict:
+    """Greek language pack v2 assistant."""
+    return _simple_plan(
+        "greek_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def czech_language_pack_v2_plan(owner: str) -> dict:
+    """Czech language pack v2 assistant."""
+    return _simple_plan(
+        "czech_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# ChatGPT round: German and Japanese language packs.
+
+def german_language_pack_v2_plan(owner: str) -> dict:
+    """German language pack v2 assistant."""
+    return _simple_plan(
+        "german_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def japanese_language_pack_v2_plan(owner: str) -> dict:
+    """Japanese language pack v2 assistant."""
+    return _simple_plan(
+        "japanese_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Swedish and Hungarian language packs.
+
+def swedish_language_pack_v2_plan(owner: str) -> dict:
+    """Swedish language pack v2 assistant."""
+    return _simple_plan(
+        "swedish_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def hungarian_language_pack_v2_plan(owner: str) -> dict:
+    """Hungarian language pack v2 assistant."""
+    return _simple_plan(
+        "hungarian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Danish and Finnish language packs.
+
+def danish_language_pack_v2_plan(owner: str) -> dict:
+    """Danish language pack v2 assistant."""
+    return _simple_plan(
+        "danish_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def finnish_language_pack_v2_plan(owner: str) -> dict:
+    """Finnish language pack v2 assistant."""
+    return _simple_plan(
+        "finnish_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Norwegian and Bulgarian language packs.
+
+def norwegian_language_pack_v2_plan(owner: str) -> dict:
+    """Norwegian language pack v2 assistant."""
+    return _simple_plan(
+        "norwegian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def bulgarian_language_pack_v2_plan(owner: str) -> dict:
+    """Bulgarian language pack v2 assistant."""
+    return _simple_plan(
+        "bulgarian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Croatian and Serbian language packs.
+
+def croatian_language_pack_v2_plan(owner: str) -> dict:
+    """Croatian language pack v2 assistant."""
+    return _simple_plan(
+        "croatian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def serbian_language_pack_v2_plan(owner: str) -> dict:
+    """Serbian language pack v2 assistant."""
+    return _simple_plan(
+        "serbian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Slovak and Slovenian language packs.
+
+def slovak_language_pack_v2_plan(owner: str) -> dict:
+    """Slovak language pack v2 assistant."""
+    return _simple_plan(
+        "slovak_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def slovenian_language_pack_v2_plan(owner: str) -> dict:
+    """Slovenian language pack v2 assistant."""
+    return _simple_plan(
+        "slovenian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Lithuanian and Latvian language packs.
+
+def lithuanian_language_pack_v2_plan(owner: str) -> dict:
+    """Lithuanian language pack v2 assistant."""
+    return _simple_plan(
+        "lithuanian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def latvian_language_pack_v2_plan(owner: str) -> dict:
+    """Latvian language pack v2 assistant."""
+    return _simple_plan(
+        "latvian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Estonian and Maltese language packs.
+
+def estonian_language_pack_v2_plan(owner: str) -> dict:
+    """Estonian language pack v2 assistant."""
+    return _simple_plan(
+        "estonian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def maltese_language_pack_v2_plan(owner: str) -> dict:
+    """Maltese language pack v2 assistant."""
+    return _simple_plan(
+        "maltese_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# ChatGPT round: Hebrew and Amharic language packs.
+
+def hebrew_language_pack_v2_plan(owner: str) -> dict:
+    """Hebrew language pack v2 assistant."""
+    return _simple_plan(
+        "hebrew_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def amharic_language_pack_v2_plan(owner: str) -> dict:
+    """Amharic language pack v2 assistant."""
+    return _simple_plan(
+        "amharic_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Irish and Welsh language packs.
+
+def irish_language_pack_v2_plan(owner: str) -> dict:
+    """Irish language pack v2 assistant."""
+    return _simple_plan(
+        "irish_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def welsh_language_pack_v2_plan(owner: str) -> dict:
+    """Welsh language pack v2 assistant."""
+    return _simple_plan(
+        "welsh_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Basque and Catalan language packs.
+
+def basque_language_pack_v2_plan(owner: str) -> dict:
+    """Basque language pack v2 assistant."""
+    return _simple_plan(
+        "basque_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def catalan_language_pack_v2_plan(owner: str) -> dict:
+    """Catalan language pack v2 assistant."""
+    return _simple_plan(
+        "catalan_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Galician and Icelandic language packs.
+
+def galician_language_pack_v2_plan(owner: str) -> dict:
+    """Galician language pack v2 assistant."""
+    return _simple_plan(
+        "galician_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def icelandic_language_pack_v2_plan(owner: str) -> dict:
+    """Icelandic language pack v2 assistant."""
+    return _simple_plan(
+        "icelandic_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
+# Grok round: Albanian and Macedonian language packs.
+
+def albanian_language_pack_v2_plan(owner: str) -> dict:
+    """Albanian language pack v2 assistant."""
+    return _simple_plan(
+        "albanian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+def macedonian_language_pack_v2_plan(owner: str) -> dict:
+    """Macedonian language pack v2 assistant."""
+    return _simple_plan(
+        "macedonian_language_pack_v2", owner,
+        ["help, dignity, accessibility",
+         "person decides, privacy first",
+         "call responsible and safe stop"],
+        "Dignity and safety first.")
+
+
 for _name, _fn, _cat, _desc in [
     ("plan_tasks", plan_tasks, "both", "Fit tasks into the time you have"),
     ("parse_reminder", parse_reminder, "both", "Turn a phrase into a reminder time"),
@@ -14576,6 +15702,8 @@ for _name, _fn, _cat, _desc in [
     ("reality_reconciliation", reality_reconciliation, "both", "Reality reconciliation"),
     ("autonomy_policy", autonomy_policy, "both", "Minimal human intervention"),
     ("escalation_check", escalation_check, "both", "Escalate only on problems"),
+    ("autonomous_by_exception_plan", autonomous_by_exception_plan, "both", "Autonomous by exception plan"),
+    ("autonomous_by_exception_decision", autonomous_by_exception_decision, "both", "Green yellow red exception decision"),
     ("emergency_kit_checklist", emergency_kit_checklist, "real-life", "Emergency kit quantities and checklist"),
     ("water_intake_plan", water_intake_plan, "real-life", "Hydration estimate"),
     ("sleep_task_schedule_plan", sleep_task_schedule_plan, "real-life", "Bedtime from wake time"),
@@ -14662,7 +15790,13 @@ for _name, _fn, _cat, _desc in [
     ("critical_context_integrity", critical_context_integrity, "internet", "Trimming never drops critical restrictions"),
     ("blind_second_opinion", blind_second_opinion, "both", "Independent check, disagreement blocks"),
     ("absence_receipt", absence_receipt, "both", "Absence in the record, honestly scoped"),
-    ("hero_recipes", hero_recipes, "both", "Five documented hero recipes"),
+    ("hero_recipes", hero_recipes, "both", "Documented hero recipes"),
+    ("essential_phrase_pack", essential_phrase_pack, "both", "Essential phrases with native-review status"),
+    ("locale_format_plan", locale_format_plan, "both", "Locale format checks by language and country"),
+    ("simulator_adapter_plan", simulator_adapter_plan, "both", "Safe adapter simulator boundary"),
+    ("run_simulated_adapter", run_simulated_adapter, "both", "Run adapter actions in simulation only"),
+    ("hero_refinement_plan", hero_refinement_plan, "both", "Hero recipe refinement evidence plan"),
+    ("recipe_refinement_queue", recipe_refinement_queue, "both", "Refinement priority queue"),
     ("external_effect_receipt_validator", external_effect_receipt_validator, "both", "Receipt must match the exact operation"),
     ("data_residency_boundary", data_residency_boundary, "both", "Every destination, including indirect ones"),
     ("output_contract_check", output_contract_check, "both", "Hero outputs validated for real"),
@@ -15193,6 +16327,78 @@ for _name, _fn, _cat, _desc in [
     ("national_park_ranger_v2_plan", national_park_ranger_v2_plan, "real-life", "National park ranger v2"),
     ("forest_ranger_v2_plan", forest_ranger_v2_plan, "real-life", "Forest ranger v2"),
     ("beach_lifeguard_coordinator_v2_plan", beach_lifeguard_coordinator_v2_plan, "real-life", "Beach lifeguard coordinator v2"),
+    ("mountain_rescue_support_v2_plan", mountain_rescue_support_v2_plan, "real-life", "Mountain rescue support v2"),
+    ("river_safety_coordinator_v2_plan", river_safety_coordinator_v2_plan, "real-life", "River safety coordinator v2"),
+    ("desert_safety_guide_v2_plan", desert_safety_guide_v2_plan, "real-life", "Desert safety guide v2"),
+    ("arctic_safety_guide_v2_plan", arctic_safety_guide_v2_plan, "real-life", "Arctic safety guide v2"),
+    ("jungle_safety_guide_v2_plan", jungle_safety_guide_v2_plan, "real-life", "Jungle safety guide v2"),
+    ("cave_safety_guide_v2_plan", cave_safety_guide_v2_plan, "real-life", "Cave safety guide v2"),
+    ("workplace_accessibility_v2_plan", workplace_accessibility_v2_plan, "real-life", "Workplace accessibility v2"),
+    ("volcano_safety_guide_v2_plan", volcano_safety_guide_v2_plan, "real-life", "Volcano safety guide v2"),
+    ("earthquake_safety_guide_v2_plan", earthquake_safety_guide_v2_plan, "real-life", "Earthquake safety guide v2"),
+    ("tsunami_safety_guide_v2_plan", tsunami_safety_guide_v2_plan, "real-life", "Tsunami safety guide v2"),
+    ("hurricane_safety_guide_v2_plan", hurricane_safety_guide_v2_plan, "real-life", "Hurricane safety guide v2"),
+    ("scholarship_seeker_v2_plan", scholarship_seeker_v2_plan, "real-life", "Scholarship seeker v2"),
+    ("country_variation_adapter_v2_plan", country_variation_adapter_v2_plan, "real-life", "Country variation adapter v2"),
+    ("recipe_depth_enhancer_v2_plan", recipe_depth_enhancer_v2_plan, "real-life", "Recipe depth enhancer v2"),
+    ("tornado_safety_guide_v2_plan", tornado_safety_guide_v2_plan, "real-life", "Tornado safety guide v2"),
+    ("flood_safety_guide_v2_plan", flood_safety_guide_v2_plan, "real-life", "Flood safety guide v2"),
+    ("project_quality_audit_v2_plan", project_quality_audit_v2_plan, "real-life", "Project quality audit v2"),
+    ("recipe_refinement_queue_v2_plan", recipe_refinement_queue_v2_plan, "real-life", "Recipe refinement queue v2"),
+    ("brazil_localization_v2_plan", brazil_localization_v2_plan, "real-life", "Brazil localization v2"),
+    ("portugal_localization_v2_plan", portugal_localization_v2_plan, "real-life", "Portugal localization v2"),
+    ("spanish_language_pack_v2_plan", spanish_language_pack_v2_plan, "real-life", "Spanish language pack v2"),
+    ("english_language_pack_v2_plan", english_language_pack_v2_plan, "real-life", "English language pack v2"),
+    ("angola_localization_v2_plan", angola_localization_v2_plan, "real-life", "Angola localization v2"),
+    ("mozambique_localization_v2_plan", mozambique_localization_v2_plan, "real-life", "Mozambique localization v2"),
+    ("french_language_pack_v2_plan", french_language_pack_v2_plan, "real-life", "French language pack v2"),
+    ("arabic_language_pack_v2_plan", arabic_language_pack_v2_plan, "real-life", "Arabic language pack v2"),
+    ("mandarin_language_pack_v2_plan", mandarin_language_pack_v2_plan, "real-life", "Mandarin language pack v2"),
+    ("hindi_language_pack_v2_plan", hindi_language_pack_v2_plan, "real-life", "Hindi language pack v2"),
+    ("bengali_language_pack_v2_plan", bengali_language_pack_v2_plan, "real-life", "Bengali language pack v2"),
+    ("russian_language_pack_v2_plan", russian_language_pack_v2_plan, "real-life", "Russian language pack v2"),
+    ("exam_preparation_v2_plan", exam_preparation_v2_plan, "real-life", "Exam preparation v2"),
+    ("study_group_coordinator_v2_plan", study_group_coordinator_v2_plan, "real-life", "Study group coordinator v2"),
+    ("urdu_language_pack_v2_plan", urdu_language_pack_v2_plan, "real-life", "Urdu language pack v2"),
+    ("indonesian_language_pack_v2_plan", indonesian_language_pack_v2_plan, "real-life", "Indonesian language pack v2"),
+    ("italian_language_pack_v2_plan", italian_language_pack_v2_plan, "real-life", "Italian language pack v2"),
+    ("korean_language_pack_v2_plan", korean_language_pack_v2_plan, "real-life", "Korean language pack v2"),
+    ("turkish_language_pack_v2_plan", turkish_language_pack_v2_plan, "real-life", "Turkish language pack v2"),
+    ("vietnamese_language_pack_v2_plan", vietnamese_language_pack_v2_plan, "real-life", "Vietnamese language pack v2"),
+    ("persian_language_pack_v2_plan", persian_language_pack_v2_plan, "real-life", "Persian language pack v2"),
+    ("thai_language_pack_v2_plan", thai_language_pack_v2_plan, "real-life", "Thai language pack v2"),
+    ("polish_language_pack_v2_plan", polish_language_pack_v2_plan, "real-life", "Polish language pack v2"),
+    ("ukrainian_language_pack_v2_plan", ukrainian_language_pack_v2_plan, "real-life", "Ukrainian language pack v2"),
+    ("dutch_language_pack_v2_plan", dutch_language_pack_v2_plan, "real-life", "Dutch language pack v2"),
+    ("romanian_language_pack_v2_plan", romanian_language_pack_v2_plan, "real-life", "Romanian language pack v2"),
+    ("greek_language_pack_v2_plan", greek_language_pack_v2_plan, "real-life", "Greek language pack v2"),
+    ("czech_language_pack_v2_plan", czech_language_pack_v2_plan, "real-life", "Czech language pack v2"),
+    ("german_language_pack_v2_plan", german_language_pack_v2_plan, "real-life", "German language pack v2"),
+    ("japanese_language_pack_v2_plan", japanese_language_pack_v2_plan, "real-life", "Japanese language pack v2"),
+    ("swedish_language_pack_v2_plan", swedish_language_pack_v2_plan, "real-life", "Swedish language pack v2"),
+    ("hungarian_language_pack_v2_plan", hungarian_language_pack_v2_plan, "real-life", "Hungarian language pack v2"),
+    ("danish_language_pack_v2_plan", danish_language_pack_v2_plan, "real-life", "Danish language pack v2"),
+    ("finnish_language_pack_v2_plan", finnish_language_pack_v2_plan, "real-life", "Finnish language pack v2"),
+    ("norwegian_language_pack_v2_plan", norwegian_language_pack_v2_plan, "real-life", "Norwegian language pack v2"),
+    ("bulgarian_language_pack_v2_plan", bulgarian_language_pack_v2_plan, "real-life", "Bulgarian language pack v2"),
+    ("croatian_language_pack_v2_plan", croatian_language_pack_v2_plan, "real-life", "Croatian language pack v2"),
+    ("serbian_language_pack_v2_plan", serbian_language_pack_v2_plan, "real-life", "Serbian language pack v2"),
+    ("slovak_language_pack_v2_plan", slovak_language_pack_v2_plan, "real-life", "Slovak language pack v2"),
+    ("slovenian_language_pack_v2_plan", slovenian_language_pack_v2_plan, "real-life", "Slovenian language pack v2"),
+    ("lithuanian_language_pack_v2_plan", lithuanian_language_pack_v2_plan, "real-life", "Lithuanian language pack v2"),
+    ("latvian_language_pack_v2_plan", latvian_language_pack_v2_plan, "real-life", "Latvian language pack v2"),
+    ("estonian_language_pack_v2_plan", estonian_language_pack_v2_plan, "real-life", "Estonian language pack v2"),
+    ("maltese_language_pack_v2_plan", maltese_language_pack_v2_plan, "real-life", "Maltese language pack v2"),
+    ("hebrew_language_pack_v2_plan", hebrew_language_pack_v2_plan, "real-life", "Hebrew language pack v2"),
+    ("amharic_language_pack_v2_plan", amharic_language_pack_v2_plan, "real-life", "Amharic language pack v2"),
+    ("irish_language_pack_v2_plan", irish_language_pack_v2_plan, "real-life", "Irish language pack v2"),
+    ("welsh_language_pack_v2_plan", welsh_language_pack_v2_plan, "real-life", "Welsh language pack v2"),
+    ("basque_language_pack_v2_plan", basque_language_pack_v2_plan, "real-life", "Basque language pack v2"),
+    ("catalan_language_pack_v2_plan", catalan_language_pack_v2_plan, "real-life", "Catalan language pack v2"),
+    ("galician_language_pack_v2_plan", galician_language_pack_v2_plan, "real-life", "Galician language pack v2"),
+    ("icelandic_language_pack_v2_plan", icelandic_language_pack_v2_plan, "real-life", "Icelandic language pack v2"),
+    ("albanian_language_pack_v2_plan", albanian_language_pack_v2_plan, "real-life", "Albanian language pack v2"),
+    ("macedonian_language_pack_v2_plan", macedonian_language_pack_v2_plan, "real-life", "Macedonian language pack v2"),
     ("warehouse_inventory_robot_plan", warehouse_inventory_robot_plan, "real-life", "Warehouse robot counting supervised"),
     ("warehouse_inventory_safety_guard", warehouse_inventory_safety_guard, "real-life", "Warehouse safety first"),
     ("hotel_concierge_robot_plan", hotel_concierge_robot_plan, "real-life", "Hotel concierge robot"),

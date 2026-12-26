@@ -8,8 +8,8 @@ prices, pages, content, files online) and in everyday real life (home,
 study, work, small business, routines, errands) — safely, with a human
 always in control.
 
-**Status:** early (3.147.0), built in the open. Anyone can add a new
-automation as a *recipe* (see below) — contributions welcome from
+**Status:** early (3.188.0), built in the open. Anyone can add a
+new automation as a *recipe* (see below) — contributions welcome from
 programmers everywhere: new recipes, translations, tests and ideas.
 
 # GLOBAL AI AUTOMATION for general-purpose use
@@ -38,13 +38,20 @@ Big and ambitious: one open safety-and-automation layer for every person, every 
   Automatic actions — buying, paying, sending, deleting — are opt-in
   switches the owner turns on, each separately, with optional spending
   limits, a confirmation threshold and an audit log. Default: all off.
+- **Autonomous by exception.** Configure the boundaries once; safe,
+  reversible, preauthorized work runs without constant watching. Small
+  problems are verified, repaired or rolled back automatically. A human
+  is called only for unresolved errors, uncertainty, reached limits,
+  high risk, irreversible actions or work outside the boundaries.
+  Critical sectors keep a responsible human on call and the certified
+  safety layer, without requiring anyone to watch every second.
 - **Useful in real life.** Routines, reminders, notes, files, errands,
   study, small business and web watching — not only developer tasks.
 - **AI-ready, AI-optional.** The core needs no API key and makes no network
   calls. Outputs are plain data any AI assistant or script can consume.
 - **Zero required dependencies.** Pure Python 3.10+ standard library.
 
-## What's inside (0.89.0)
+## What's inside
 
 | Helper | What it does |
 |---|---|
@@ -81,6 +88,11 @@ Big and ambitious: one open safety-and-automation layer for every person, every 
 | `plan_diff` / `approval_scope_check` / `rate_limit_plan` | Dry-run diff, approval bound to exact scope/expiry, polite rate limits |
 | `hotel_housekeeping_order` / `robot_route_conflict_check` | Hospitality order (do-not-disturb respected); robot zone/time conflicts |
 | `register_recipe` / `list_recipes` / `run_recipe` | Open registry: anyone adds a general-purpose automation, tagged `internet`, `real-life` or `both` |
+| `one_button_start` / `quick_setup_wizard` | Five-question setup for autonomous-by-exception mode |
+| `autonomous_by_exception_decision` | Green runs alone, yellow self-repairs, red safe-stops and escalates |
+| `essential_phrase_pack` / `locale_format_plan` | Essential phrases, direction and locale checks; native review still required |
+| `simulator_adapter_plan` / `run_simulated_adapter` | Safe in-memory simulators for smart-home, MQTT, ROS 2, store and business boundaries |
+| `hero_refinement_plan` / `recipe_refinement_queue` | Evidence required to deepen heroes and prioritize experimental recipes |
 
 ## Add your own automation (open to everyone)
 
@@ -123,6 +135,7 @@ print(parse_reminder("water the plants in 3 days"))
 Or use the friendly CLI (plans and drafts only, JSON out):
 
 ```bash
+python -m automation_cli start --owner "Your Name" --purpose home --language Portuguese --country Brazil
 python -m automation_cli reminder "call mom in 2 hours"
 python -m automation_cli organize photo.jpg report.pdf
 python -m automation_cli price 100 79.9 --target 85
@@ -137,10 +150,14 @@ python -m unittest discover -s tests -v
 
 ## Roadmap
 
-- Clickable demo page in `docs/index.html` (reminder, price watch,
-  study plan — runs fully in the browser, nothing is sent anywhere)
-- More recipes from the community (see the recipe-ideas issue)
-- Optional AI adapters (bring your own key) behind the same safe core
+- Clickable demo page in `docs/index.html` (one-button start,
+  green/yellow/red, store/robot/accessibility simulations, phrases,
+  reminder, price watch and study plan — fully in the browser)
+- Deepen experimental recipes in hero/risk order instead of only
+  adding more shallow recipes
+- Native-speaker review for every language and local sign-language path
+- Optional real adapters outside the zero-dependency core, simulator
+  first and behind the same permission/audit boundary
 
 ## For companies and AI assistants
 

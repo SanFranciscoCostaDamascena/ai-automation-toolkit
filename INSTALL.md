@@ -1,7 +1,7 @@
 # Install GLOBAL AI AUTOMATION
 
 One installable program for every device and service.
-The AI does the assigned work; the owner watches and commands.
+The AI does the assigned work autonomously by exception; the owner commands the boundaries and is called only for red exceptions.
 
 ## Install
 
@@ -17,7 +17,9 @@ automation-toolkit start --owner "Your Name" --purpose "home"
 
 Quick setup asks five questions and configures everything:
 purpose, home/work/business/study, language and country,
-limits, and routine times.
+limits, and routine times. Nobody must watch constantly:
+green work runs alone, yellow problems are repaired or rolled
+back, and red exceptions safe-stop and call the responsible human.
 
 ## Devices and services
 
@@ -29,13 +31,13 @@ Install the same program on each device or service machine:
 - robot, drone, train, boat and vehicle supervision stations
 
 Each installation runs only the recipes assigned to that
-service, with the owner watching from the panel.
+service, with the responsible human on call for exceptions.
 
 ## Safety
 
 - Purchase, payment, send and delete switches stay off
   until the owner turns them on, one by one.
-- Any error pauses the work and alerts the owner.
+- Small reversible errors are repaired or rolled back; unresolved or risky errors safe-stop and alert the responsible human.
 - Stop button always available; stopping is never punished.
 - Critical machines are commanded by their certified system
   and qualified humans; this program plans, checks and alerts.

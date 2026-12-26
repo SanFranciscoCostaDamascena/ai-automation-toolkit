@@ -1,5 +1,33 @@
 # Changelog
 
+## [3.188.0] - 2026-12-26
+- Hero refinement: disability assistance and store attendant plans now
+  use autonomous-by-exception with a responsible human on call, explicit
+  consent and communication preference for disability support, accessible
+  store guidance, green/yellow/red phases and explicit never-do rules.
+
+## [3.187.0] - 2026-12-26
+- Refinement batch: short recipes now return explicit prepare/green/
+  yellow/red phases, accessibility, privacy and audit guidance; hero
+  recipes expanded; essential phrase packs and locale checks added in
+  a language module; safe in-memory adapter simulators added for smart
+  home, MQTT, ROS 2, store and business boundaries; refinement queue
+  prioritizes heroes, higher risk and language packs.
+
+## [3.185.0] - 2026-12-26
+- Refinement: the documented `automation-toolkit start` command now
+  exists in the CLI and configures autonomous-by-exception mode with a
+  responsible human on call instead of constant watching. Quick setup
+  now returns a confirmation summary.
+
+## [3.184.0] - 2026-12-26
+- Autonomous-by-exception mode: configure boundaries once, run safe and
+  reversible preauthorized work without constant watching, self-repair
+  small problems, and safe-stop/escalate only on unresolved errors,
+  uncertainty, limits, high risk, irreversible actions or work outside
+  the boundaries. Critical sectors keep a responsible human on call and
+  the certified safety layer.
+
 ## [3.147.0] - 2026-12-26
 - Consolidates local rounds 3.11.0-3.147.0 into the public line:
   810 recipes, 372 tests. New coverage includes professions and

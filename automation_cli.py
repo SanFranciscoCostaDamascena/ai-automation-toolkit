@@ -22,6 +22,7 @@ import sys
 from automation_toolkit import (
     __version__,
     extract_action_items,
+    one_button_start,
     organize_files_plan,
     parse_reminder,
     price_watch,
@@ -43,6 +44,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version",
                         version=f"ai-automation-toolkit {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser(
+        "start",
+        help="configure autonomous-by-exception mode; prints the plan")
+    p.add_argument("--owner", required=True)
+    p.add_argument("--purpose", required=True)
+    p.add_argument("--language", default="")
+    p.add_argument("--country", default="")
+    p.add_argument("--schedule", default="")
+    p.add_argument("--max-actions", type=int, default=None)
 
     p = sub.add_parser("reminder", help='parse "call mom in 2 hours" (EN/PT/ES/FR/DE/IT)')
     p.add_argument("text")
@@ -73,6 +84,19 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "start":
+            limits = {}
+            if args.max_actions is not None:
+                if args.max_actions < 0:
+                    raise ValueError("--max-actions must be >= 0")
+                limits["max_actions"] = args.max_actions
+            result = one_button_start(
+                args.owner, args.purpose,
+                responsible_on_call=True,
+                language=args.language, country=args.country,
+                limits=limits, schedule=args.schedule)
+            _print_json(result)
+            return 0 if result["ok"] else 2
         if args.command == "reminder":
             result = parse_reminder(args.text)
             _print_json({"what": result["what"],
